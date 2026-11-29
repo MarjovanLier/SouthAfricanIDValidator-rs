@@ -1,0 +1,90 @@
+[package]
+name = "south-african-id-validator-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2024"
+description = "cargo-fuzz targets for south-african-id-validator, one per public function."
+license = "MIT OR Apache-2.0"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+
+[dependencies.south-african-id-validator]
+path = ".."
+
+# Its own workspace, so the crate's manifest does not list it.
+[workspace]
+members = ["."]
+
+[[bin]]
+name = "luhn_id_validate"
+path = "fuzz_targets/luhn_id_validate.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "is_valid_id_date"
+path = "fuzz_targets/is_valid_id_date.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "convert_legacy_to_modern"
+path = "fuzz_targets/convert_legacy_to_modern.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "extract_info"
+path = "fuzz_targets/extract_info.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "extract_fields"
+path = "fuzz_targets/extract_fields.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "batch_validate"
+path = "fuzz_targets/batch_validate.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "would_be_duplicates"
+path = "fuzz_targets/would_be_duplicates.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "sanitise"
+path = "fuzz_targets/sanitise.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "luhn"
+path = "fuzz_targets/luhn.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "enums"
+path = "fuzz_targets/enums.rs"
+test = false
+doc = false
+bench = false
