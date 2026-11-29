@@ -1,0 +1,130 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  # The PHP library commit whose golden files this crate replays; tests/golden must equal its
+  # tests/Golden/fixtures byte for byte.
+  PHP_LIBRARY_REF: v4.0.1
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # rustup installs the toolchain that rust-toolchain.toml pins.
+      - run: cargo fmt --all --check
+      - run: cargo clippy --all-targets
+      - run: cargo test
+      - run: cargo doc --no-deps
+        env:
+          RUSTDOCFLAGS: -D warnings
+      - run: cargo package
+
+  coverage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup component add llvm-tools-preview
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-llvm-cov
+      - name: Every line of the library runs in a test
+        # The golden replay and the ported tests are test code, so their lines do not count.
+        run: cargo llvm-cov --all-targets --fail-under-lines 100 --ignore-filename-regex 'src/(golden|unit_tests)'
+
+  mutants:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-mutants
+      - name: Every mutant is caught
+        # cargo-mutants exits 2 when a mutant is missed and 3 when one only times out. A timeout
+        # is a mutant that loops forever, which the test run stops, so it counts as caught.
+        run: |
+          status=0
+          cargo mutants --no-shuffle || status=$?
+          if [ "$status" -ne 0 ] && [ "$status" -ne 3 ]; then
+            cat mutants.out/missed.txt
+            exit "$status"
+          fi
+
+  php-parity:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        php: ['8.4', '8.5', '8.6']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: MarjovanLier/SouthAfricanIDValidator
+          ref: ${{ env.PHP_LIBRARY_REF }}
+          path: php-library
+      - name: The golden files are the PHP library's
+        run: diff -r php-library/tests/Golden/fixtures tests/golden
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+          tools: composer
+      - name: Install the PHP library
+        run: composer install --no-dev --no-interaction --no-progress --working-dir php-library
+      - name: Generated inputs give PHP's results
+        env:
+          SOUTH_AFRICAN_ID_VALIDATOR_PHP: ${{ github.workspace }}/php-library
+        run: |
+          for seed in 1 2 3 4; do
+            SOUTH_AFRICAN_ID_VALIDATOR_SEED=$seed cargo test --test e2e_php_parity -- --nocapture
+          done
+
+  fuzz:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install nightly --profile minimal
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-fuzz
+      - name: Seed the corpora with the golden inputs
+        run: scripts/seed-corpus.sh
+      - name: Fuzz every target briefly
+        working-directory: fuzz
+        run: |
+          for target in $(cargo +nightly fuzz list); do
+            cargo +nightly fuzz run "$target" -- -max_total_time=30
+          done
+
+  kani:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Every Kani proof holds
+        uses: model-checking/kani-github-action@v1
+        with:
+          args: -Z stubbing
+
+  verus:
+    runs-on: ubuntu-latest
+    env:
+      # The Verus release that verus/luhn.rs was proved with, and the Rust toolchain it needs.
+      VERUS_RELEASE: release/0.2026.11.22.1ce6a59
+      VERUS_TOOLCHAIN: 1.100.0
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Verus
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$VERUS_RELEASE" --repo verus-lang/verus --pattern '*-x86-linux.zip' --dir "$RUNNER_TEMP"
+          unzip -q "$RUNNER_TEMP"/*-x86-linux.zip -d "$RUNNER_TEMP/verus"
+          verus_dir=$(dirname "$(find "$RUNNER_TEMP/verus" -name verus -type f | head -1)")
+          rustup toolchain install "$VERUS_TOOLCHAIN" --profile minimal
+          echo "$verus_dir" >> "$GITHUB_PATH"
+      - name: Every Verus proof holds
+        run: verus verus/luhn.rs --crate-type=lib --num-threads 1 --rlimit 60
