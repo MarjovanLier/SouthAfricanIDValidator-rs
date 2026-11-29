@@ -186,8 +186,8 @@ mod proofs {
     use crate::enums::Gender;
 
     /// For any 14 bytes, parsing never panics, and a parsed number's fields are consistent: the
-    /// gender follows the first sequence digit. A fixed length keeps the digit `Vec` concrete in
-    /// size; the conversion and extraction proofs in `bytes` cover 12 and 13 bytes as well.
+    /// gender follows the first sequence digit. A fixed length keeps every slice concrete in
+    /// size; the conversion proofs in `bytes` parse 12, 13 and 14 bytes as well.
     #[kani::proof]
     #[kani::unwind(16)]
     #[kani::solver(kissat)]

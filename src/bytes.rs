@@ -175,8 +175,8 @@ mod proofs {
 
     /// For any `N` bytes and either indicator, conversion never panics, nor the validation it
     /// runs first; a converted number is the input's first 11 bytes, the indicator and a check
-    /// digit. A separate harness for the extraction functions as well ran past 900 s: it parses
-    /// the same input five times, and the parsing proof in `identity_number` covers those reads.
+    /// digit. No proof covers the extract functions: a harness for them ran past 900 s, so the
+    /// fuzz targets check that they never panic.
     fn conversion_never_panics<const N: usize>() {
         let input: [u8; N] = kani::any();
         let indicator = if kani::any() {
