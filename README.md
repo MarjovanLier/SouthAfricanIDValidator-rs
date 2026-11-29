@@ -113,8 +113,9 @@ generated inputs ──> tools/oracle.php (PHP library) ──┐
 - **Formal proofs**: Kani proofs sit in a `#[cfg(kani)] mod proofs` beside each module's tests:
   the check digit is the one valid last digit of every 12-digit payload, every digit maps to a
   race indicator (0 to 7 legacy) and 0 to 2 to a citizenship, the gender boundary is 5000 for
-  every `i64`, and parsing, validation, extraction and conversion never panic for any input of
-  12 to 14 bytes, whatever the date check answers. Verus proves the Luhn doubling and check
+  every `i64`, parsing (and the gender, citizenship and race indicator it gives) never panics
+  for any 14 bytes, and validation and conversion never panic for any input of 12 to 14 bytes,
+  whatever the date check answers. Verus proves the Luhn doubling and check
   digit arithmetic for every input in `verus/luhn.rs`, as checked copies:
   `tests/verus_copies.rs` fails when a copy differs from `src/luhn.rs`. CI runs both; locally,
   `scripts/prove.sh kani` and `scripts/prove.sh verus` cap solver memory and time.
