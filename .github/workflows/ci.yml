@@ -74,7 +74,9 @@ jobs:
           coverage: none
           tools: composer
       - name: Install the PHP library
-        run: composer install --no-dev --no-interaction --no-progress --working-dir php-library
+        # The PHP repository keeps no composer.lock, so install resolves like an update; its
+        # post-update scripts need tools CI does not have.
+        run: composer install --no-dev --no-scripts --no-interaction --no-progress --working-dir php-library
       - name: Generated inputs give PHP's results
         env:
           SOUTH_AFRICAN_ID_VALIDATOR_PHP: ${{ github.workspace }}/php-library
@@ -95,9 +97,11 @@ jobs:
         run: scripts/seed-corpus.sh
       - name: Fuzz every target briefly
         working-directory: fuzz
+        # The installed cargo-fuzz is a musl build and defaults to that target, where the address
+        # sanitiser cannot run; the GNU target can.
         run: |
           for target in $(cargo +nightly fuzz list); do
-            cargo +nightly fuzz run "$target" -- -max_total_time=30
+            cargo +nightly fuzz run --target x86_64-unknown-linux-gnu "$target" -- -max_total_time=30
           done
 
   kani:
