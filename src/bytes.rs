@@ -161,3 +161,57 @@ pub fn sanitise(input: &[u8]) -> String {
         .map(|&byte| char::from(byte))
         .collect()
 }
+
+#[cfg(kani)]
+mod proofs {
+    use super::convert_legacy_to_modern;
+    use crate::enums::ModernIndicator;
+
+    /// The date check, which the stringmanipulation crate proves and tests on its own, as any
+    /// result: the proofs then hold whatever a date check answers.
+    fn any_date(_date: &[u8]) -> bool {
+        kani::any()
+    }
+
+    /// For any `N` bytes and either indicator, conversion never panics, nor the validation it
+    /// runs first; a converted number is the input's first 11 bytes, the indicator and a check
+    /// digit. A separate harness for the extraction functions as well ran past 900 s: it parses
+    /// the same input five times, and the parsing proof in `identity_number` covers those reads.
+    fn conversion_never_panics<const N: usize>() {
+        let input: [u8; N] = kani::any();
+        let indicator = if kani::any() {
+            ModernIndicator::Unspecified
+        } else {
+            ModernIndicator::Unknown
+        };
+
+        if let Some(modern) = convert_legacy_to_modern(&input, indicator) {
+            assert!(modern.len() >= 13);
+            assert_eq!(&modern[..11], &input[..11]);
+        }
+    }
+
+    /// Writes one proof per input length. A fixed length keeps every slice and `Vec` concrete
+    /// in size, which a symbolic length does not: it passed 2 GB of solver memory at 15 bytes.
+    macro_rules! per_length {
+        ($check:ident: $($name:ident = $length:literal;)+) => {
+            $(
+                #[doc = concat!("`", stringify!($check), "` for ", stringify!($length), " bytes.")]
+                #[kani::proof]
+                #[kani::unwind(16)]
+                #[kani::solver(kissat)]
+                #[kani::stub(crate::date_of_birth::is_valid, any_date)]
+                fn $name() {
+                    $check::<$length>();
+                }
+            )+
+        };
+    }
+
+    per_length! {
+        conversion_never_panics:
+        conversion_never_panics_12 = 12;
+        conversion_never_panics_13 = 13;
+        conversion_never_panics_14 = 14;
+    }
+}

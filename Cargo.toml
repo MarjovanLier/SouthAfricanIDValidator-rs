@@ -11,7 +11,7 @@ keywords = ["south-africa", "identity", "luhn", "validation", "php"]
 categories = ["parser-implementations", "value-formatting"]
 # Developer-only files: the PHP oracle, the proof script and CI. The tests and golden files ship, so
 # `cargo test` runs on the published crate; the PHP parity test skips without PHP.
-exclude = [".github", "tools", "scripts", "fuzz", "verus", "CLAUDE.md"]
+exclude = [".github", "tools", "scripts", "fuzz", "CLAUDE.md"]
 
 # The PHP library's one dependency, marjovanlier/stringmanipulation, has this Rust port.
 [dependencies]

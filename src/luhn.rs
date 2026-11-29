@@ -39,7 +39,12 @@ pub fn is_valid(number: impl AsRef<[u8]>) -> bool {
 #[must_use]
 pub fn check_digit(payload: impl AsRef<[u8]>) -> u8 {
     // The check digit will take the rightmost position, so the last payload digit is doubled.
-    (10 - weighted_sum(payload.as_ref(), 0)) % 10
+    complement(weighted_sum(payload.as_ref(), 0))
+}
+
+/// The digit (0 to 9) that makes a weighted sum (0 to 9) divisible by 10.
+const fn complement(sum: u8) -> u8 {
+    (10 - sum) % 10
 }
 
 /// The sum, modulo 10, of the digits from right to left, doubling each one whose position has

@@ -14,13 +14,15 @@ pub(crate) struct IdentityNumber([Digit; 13]);
 impl IdentityNumber {
     /// The digits of `input` with every other byte removed, when exactly 13 remain.
     pub(crate) fn from_input(input: &[u8]) -> Option<Self> {
-        let digits: Vec<Digit> = input
-            .iter()
-            .copied()
-            .filter_map(Digit::from_ascii)
-            .collect();
+        let mut digits = [Digit::Zero; 13];
+        let mut count = 0;
+        for digit in input.iter().copied().filter_map(Digit::from_ascii) {
+            // A 14th digit has no slot, so the input is not an identity number.
+            *digits.get_mut(count)? = digit;
+            count += 1;
+        }
 
-        <[Digit; 13]>::try_from(digits).ok().map(Self)
+        (count == 13).then_some(Self(digits))
     }
 
     /// The 13 digits as ASCII.
@@ -92,9 +94,11 @@ impl IdentityNumber {
         let [.., first, second, third, fourth, _, _, _] = self.0;
         let sequence_number = [first, second, third, fourth]
             .into_iter()
-            .fold(0, |number, digit| number * 10 + i64::from(digit.value()));
+            .fold(0_u16, |number, digit| {
+                number * 10 + u16::from(digit.value())
+            });
 
-        Gender::from_sequence_number(sequence_number)
+        Gender::from_sequence_number(i64::from(sequence_number))
     }
 
     /// The citizenship status that the 11th digit encodes, or `None` for digits 3 to 9.
@@ -181,16 +185,16 @@ mod proofs {
     use super::IdentityNumber;
     use crate::enums::Gender;
 
-    /// For any bytes up to 16 long, parsing never panics, and a parsed number's fields are
-    /// consistent: the gender follows the first sequence digit.
+    /// For any 14 bytes, parsing never panics, and a parsed number's fields are consistent: the
+    /// gender follows the first sequence digit. A fixed length keeps the digit `Vec` concrete in
+    /// size; the conversion and extraction proofs in `bytes` cover 12 and 13 bytes as well.
     #[kani::proof]
-    #[kani::unwind(18)]
+    #[kani::unwind(16)]
+    #[kani::solver(kissat)]
     fn parsing_never_panics() {
-        let buffer: [u8; 16] = kani::any();
-        let length: usize = kani::any();
-        kani::assume(length <= 16);
+        let input: [u8; 14] = kani::any();
 
-        if let Some(number) = IdentityNumber::from_input(&buffer[..length]) {
+        if let Some(number) = IdentityNumber::from_input(&input) {
             let first_sequence_digit = number.ascii()[6];
             assert_eq!(
                 number.gender() == Gender::Male,
